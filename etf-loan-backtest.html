@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ETF 貸款回測比較器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EFEAE0;font-family:'Noto Sans TC',sans-serif;color:#2A2620;padding:20px 12px;min-height:100vh}
+.book{max-width:900px;margin:0 auto;background:#F7F3E9;border:1px solid #C9BFA8;border-radius:6px;padding:28px 20px;box-shadow:0 8px 24px rgba(42,38,32,.06)}
+h1{font-family:'Noto Serif TC',serif;font-size:22px;font-weight:700;letter-spacing:1px;margin-bottom:4px}
+.sub{font-size:13.5px;color:#5C5344;line-height:1.6;margin-bottom:16px}
+.mono{font-family:'IBM Plex Mono',monospace}
+.etf-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.etf-btn{padding:10px 16px;border:1px solid #C9BFA8;border-radius:6px;background:#FFFDF8;cursor:pointer;text-align:center;font-family:'Noto Sans TC';font-size:13px;color:#5C5344;transition:all .15s;min-width:90px}
+.etf-btn:hover{border-color:#8C6D46}
+.etf-btn.on{background:#2A2620;color:#F7F3E9;border-color:#2A2620}
+.etf-btn b{display:block;font-size:15px}
+.etf-btn span{font-size:10px}
+.ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.ctrl{background:#FFFDF8;border:1px solid #DDD4C0;border-radius:5px;padding:8px 10px}
+.lb{display:block;font-size:11px;color:#8C6D46;font-weight:700;letter-spacing:.5px;margin-bottom:4px}
+.lv{color:#B3382C;font-family:'IBM Plex Mono'}
+.num-in{width:100%;font-family:'IBM Plex Mono';font-size:15px;font-weight:600;border:none;background:transparent;outline:none;color:#2A2620}
+select{width:100%;font-family:'IBM Plex Mono';font-size:12px;border:none;background:transparent;outline:none;color:#2A2620}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:#C9BFA8;border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#B3382C;cursor:pointer}
+.meta{font-size:11px;color:#8C6D46;line-height:1.6;margin-bottom:14px;padding-bottom:10px;border-bottom:1px dashed #C9BFA8}
+.badge{display:inline-block;font-family:'IBM Plex Mono';font-size:14px;font-weight:700;color:#B3382C;border:1px solid #B3382C;border-radius:4px;padding:2px 8px;margin-right:6px}
+.etf-info{font-size:12px;color:#5C5344;margin:12px 0 6px;display:flex;align-items:center;gap:6px}
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res-card{background:#FFFDF8;border:1px solid #DDD4C0;border-radius:5px;padding:12px 14px}
+.res-t{font-size:13px;font-weight:700;margin-bottom:2px}
+.res-desc{font-size:10.5px;color:#8C6D46;line-height:1.5;margin-bottom:6px}
+.row{display:flex;justify-content:space-between;font-size:12px;padding:2px 0;color:#5C5344}
+.row b{font-family:'IBM Plex Mono';font-size:12px}
+.row.bold span:first-child{font-weight:700}
+.row.bold b{font-size:16px}
+.row.sub-row{font-size:10.5px;color:#8C6D46}
+.divider{border-top:1px solid #DDD4C0;margin:8px 0}
+.green{color:#3D6B4F}.red{color:#B3382C}.brown{color:#8C6D46}
+.verdict{border-radius:5px;padding:10px 14px;margin:10px 0 16px;font-size:13px;line-height:1.6}
+.verdict.win{background:#F0F7F2;border:1px solid #B5D6BE}
+.verdict.lose{background:#FDF2F0;border:1px solid #E8C5C0}
+.tabs{display:flex;gap:0;margin-bottom:14px}
+.tab{padding:6px 14px;border:1px solid #C9BFA8;background:#FFFDF8;cursor:pointer;font-size:12px;font-family:'Noto Sans TC';font-weight:500;color:#5C5344;transition:all .15s}
+.tab:first-child{border-radius:4px 0 0 4px}.tab:last-child{border-radius:0 4px 4px 0}
+.tab.on{background:#2A2620;color:#F7F3E9;border-color:#2A2620}
+.chart-box{background:#FFFDF8;border:1px solid #DDD4C0;border-radius:5px;padding:12px 10px 6px;margin-bottom:14px}
+.chart-t{font-size:12px;font-weight:700;color:#5C5344;margin-bottom:4px}
+.chart-note{font-size:10.5px;color:#8C6D46;margin:0 0 4px}
+.chart-warn{font-size:10.5px;color:#B3382C;font-weight:600;margin:4px 0 0}
+.chart-wrap{position:relative;width:100%;height:230px}
+.chart-wrap.tall{height:260px}
+.panel{display:none}.panel.show{display:block}
+.ledger-wrap{overflow-x:auto;border:1px solid #DDD4C0;border-radius:5px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;min-width:880px;font-family:'IBM Plex Mono';font-size:11px}
+th{text-align:right;padding:7px 8px;background:#2A2620;color:#F7F3E9;font-weight:600;white-space:nowrap;font-size:10.5px}
+th.grn{background:#2D5A3E}th.rd{background:#7B3530}
+td{text-align:right;padding:6px 8px;border-top:1px solid #E8E1D0;white-space:nowrap}
+td.left{text-align:left;font-weight:700}
+.stamp{display:inline-block;font-size:9px;color:#3D6B4F;border:1px solid #3D6B4F;border-radius:3px;padding:1px 4px}
+tr.today{background:#2A2620}
+tr.today td{color:#F7F3E9;border-top:1px solid #3E3A32}
+.fn{font-size:10px;color:#8C6D46;line-height:1.7;margin-top:8px}
+.custom-box{background:#FFFDF8;border:1px solid #DDD4C0;border-radius:5px;padding:14px;margin:12px 0;display:none}
+.custom-box.show{display:block}
+.custom-box textarea{font-family:'IBM Plex Mono';font-size:11px;width:100%;border:1px solid #C9BFA8;border-radius:4px;padding:8px;resize:vertical;background:#FFFDF8;color:#2A2620;min-height:120px}
+.apply-btn{margin-top:8px;padding:8px 20px;background:#2A2620;color:#F7F3E9;border:none;border-radius:4px;cursor:pointer;font-family:'Noto Sans TC';font-size:13px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="book">
+  <h1>ETF 貸款回測比較器</h1>
+  <p class="sub">同樣100萬買ETF，「用自己的錢」vs「借錢買」，到底差多少？</p>
+  <div class="etf-bar" id="etfBar"></div>
+  <div class="custom-box" id="customBox">
+    <div style="display:flex;gap:10px;margin-bottom:8px">
+      <div style="flex:1"><label class="lb">ETF名稱</label><input class="num-in" id="cName" value="自訂ETF" style="font-size:13px"></div>
+      <div style="flex:1"><label class="lb">今日股價</label><input class="num-in" id="cPrice" value="30.00" style="font-size:13px"></div>
+    </div>
+    <label class="lb">逐季資料（每行：季度, 除息前股價, 每股配息, 填息天數）</label>
+    <textarea id="cText"># 每行格式：季度, 除息前股價, 每股配息, 填息天數(無填0)
+2024 Q1, 25.00, 0.50, 10
+2024 Q2, 26.00, 0.55, 15
+2024 Q3, 24.50, 0.45, 20
+2024 Q4, 27.00, 0.60, 8</textarea>
+    <button class="apply-btn" onclick="applyCustom()">套用資料</button>
+  </div>
+  <div id="mainContent" style="display:none">
+    <div class="etf-info" id="etfInfo"></div>
+    <div class="ctrl-grid">
+      <div class="ctrl"><label class="lb">投入金額</label><input type="number" class="num-in" id="inCapital" value="1000000" oninput="calc()"></div>
+      <div class="ctrl"><label class="lb">貸款年利率　<span class="lv" id="rateLabel">3.5%</span></label><input type="range" min="1" max="12" step="0.1" value="3.5" id="inRate" oninput="calc()"></div>
+      <div class="ctrl"><label class="lb">進場時點</label><select id="inStart" onchange="calc()"></select></div>
+      <div class="ctrl"><label class="lb">攤還年限　<span class="lv" id="yearLabel">20年</span></label><input type="range" min="3" max="30" step="1" value="20" id="inYears" oninput="calc()"></div>
+    </div>
+    <div class="meta" id="metaLine"></div>
+    <div class="res-grid" id="resCards"></div>
+    <div id="verdict"></div>
+    <div class="tabs" id="tabBar"></div>
+
+    <div class="panel show" id="panel-profit">
+      <div class="chart-box"><div class="chart-t">累積總賺賠：不貸款 vs 貸款</div><div class="chart-wrap"><canvas id="chartProfit"></canvas></div></div>
+    </div>
+    <div class="panel" id="panel-value">
+      <div class="chart-box">
+        <div class="chart-t">我付出的錢 vs 我的資產總價值</div>
+        <p class="chart-note">實線＝資產價值（股票市值＋累積配息）　虛線＝已付出的錢</p>
+        <div class="chart-wrap tall"><canvas id="chartValue"></canvas></div>
+        <p class="chart-note" style="margin-top:4px">實線在虛線上方＝賺　｜　實線在虛線下方＝虧</p>
+      </div>
+    </div>
+    <div class="panel" id="panel-cash">
+      <div class="chart-box">
+        <div class="chart-t">每季口袋實際進出</div>
+        <p class="chart-note">不貸款＝配息全收　｜　貸款＝配息 − 利息 − 本金攤還</p>
+        <div class="chart-wrap"><canvas id="chartCash"></canvas></div>
+        <p class="chart-warn">紅色柱在零線以下＝該季配息不夠付貸款，要從薪水補</p>
+      </div>
+    </div>
+    <div class="panel" id="panel-table"><div class="ledger-wrap" id="tableWrap"></div></div>
+
+    <p class="fn">模型假設：本金＋利息等額攤還（一般信貸/房貸最常見方式），未計入手續費、二代健保補充保費（配息 &gt; 2萬扣2.11%）、所得稅。「總共賺賠」= 累積配息 − 累積利息 ＋ 股價漲跌（假設今天全部賣出）。回測為歷史資料，不代表未來績效，不構成投資建議。</p>
+  </div>
+</div>
+
+<script>
+const DB = {
+  "00878": {
+    name:"國泰永續高股息", freq:"季配", cp:33.19, cpd:"2026/07/03",
+    data:[
+      {q:"2022 Q1",p:17.89,d:0.32,fd:null},{q:"2022 Q2",p:17.33,d:0.28,fd:151},
+      {q:"2022 Q3",p:16.77,d:0.28,fd:45},{q:"2022 Q4",p:17.16,d:0.27,fd:6},
+      {q:"2023 Q1",p:17.97,d:0.27,fd:3},{q:"2023 Q2",p:21.43,d:0.35,fd:92},
+      {q:"2023 Q3",p:20.69,d:0.35,fd:20},{q:"2023 Q4",p:22.41,d:0.40,fd:10},
+      {q:"2024 Q1",p:23.57,d:0.51,fd:23},{q:"2024 Q2",p:23.13,d:0.55,fd:44},
+      {q:"2024 Q3",p:22.73,d:0.55,fd:58},{q:"2024 Q4",p:22.50,d:0.50,fd:null},
+      {q:"2025 Q1",p:20.50,d:0.47,fd:null},{q:"2025 Q2",p:21.05,d:0.40,fd:null},
+      {q:"2025 Q3",p:21.11,d:0.40,fd:13},{q:"2025 Q4",p:24.00,d:0.42,fd:34},
+      {q:"2026 Q1",p:27.80,d:0.66,fd:4},
+    ]
+  },
+  "0056": {
+    name:"元大高股息", freq:"季配（2023起）", cp:52.40, cpd:"2026/07/03",
+    data:[
+      {q:"2024 Q1",p:36.44,d:0.70,fd:6},{q:"2024 Q2",p:38.48,d:0.79,fd:12},
+      {q:"2024 Q3",p:40.40,d:1.07,fd:51},{q:"2024 Q4",p:37.09,d:1.07,fd:null},
+      {q:"2025 Q1",p:36.50,d:0.87,fd:null},{q:"2025 Q2",p:34.50,d:0.87,fd:null},
+      {q:"2025 Q3",p:35.80,d:0.87,fd:null},{q:"2025 Q4",p:37.75,d:0.87,fd:84},
+      {q:"2026 Q1",p:37.01,d:0.87,fd:null},{q:"2026 Q2",p:42.78,d:1.00,fd:null},
+    ]
+  }
+};
+
+let curKey="00878", customETF=null, charts={}, activeTab="profit";
+const TABS=[["profit","總報酬走勢"],["value","付出 vs 資產價值"],["cash","每季口袋現金"],["table","逐季明細"]];
+
+function fmt(n){return Math.round(n).toLocaleString("zh-TW")}
+function fmtS(n){return (n>=0?"+":"")+fmt(n)}
+function pct(n){return (n>=0?"+":"")+(n*100).toFixed(1)+"%"}
+function getETF(){return curKey==="CUSTOM"?customETF:DB[curKey]}
+
+function buildButtons(){
+  const bar=document.getElementById("etfBar");
+  bar.innerHTML="";
+  Object.keys(DB).forEach(k=>{
+    const b=document.createElement("button");
+    b.className="etf-btn"+(k===curKey?" on":"");
+    b.innerHTML=`<b>${k}</b><span>${DB[k].name}</span>`;
+    b.onclick=()=>{curKey=k;document.getElementById("customBox").classList.remove("show");buildButtons();populateStart();calc()};
+    bar.appendChild(b);
+  });
+  const cb=document.createElement("button");
+  cb.className="etf-btn"+(curKey==="CUSTOM"?" on":"");
+  cb.innerHTML="<b>＋ 自訂</b><span>手動輸入</span>";
+  cb.onclick=()=>{curKey="CUSTOM";document.getElementById("customBox").classList.add("show");buildButtons();if(customETF){populateStart();calc()}else{document.getElementById("mainContent").style.display="none"}};
+  bar.appendChild(cb);
+}
+
+function buildTabs(){
+  const bar=document.getElementById("tabBar");
+  bar.innerHTML="";
+  TABS.forEach(([id,label])=>{
+    const t=document.createElement("div");
+    t.className="tab"+(id===activeTab?" on":"");
+    t.textContent=label;
+    t.onclick=()=>switchTab(id);
+    bar.appendChild(t);
+  });
+}
+
+function applyCustom(){
+  const lines=document.getElementById("cText").value.split("\n").filter(l=>l.trim()&&!l.trim().startsWith("#"));
+  const data=lines.map(l=>{const p=l.split(",").map(s=>s.trim());return{q:p[0],p:parseFloat(p[1])||0,d:parseFloat(p[2])||0,fd:parseInt(p[3])||null}}).filter(r=>r.p>0);
+  if(data.length<2){alert("至少需要2季資料");return}
+  customETF={name:document.getElementById("cName").value,freq:"自訂",cp:parseFloat(document.getElementById("cPrice").value)||data[data.length-1].p,cpd:"自訂",data};
+  populateStart();calc();
+}
+
+function populateStart(){
+  const etf=getETF();if(!etf||!etf.data.length)return;
+  const sel=document.getElementById("inStart");
+  sel.innerHTML="";
+  etf.data.forEach((h,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${h.q}（${h.p}元）`;sel.appendChild(o)});
+  document.getElementById("mainContent").style.display="block";
+}
+
+function calc(){
+  const etf=getETF();if(!etf||!etf.data.length)return;
+  const capital=Math.max(0,parseFloat(document.getElementById("inCapital").value)||0);
+  const rate=parseFloat(document.getElementById("inRate").value)||3.5;
+  const startIdx=parseInt(document.getElementById("inStart").value)||0;
+  const years=parseInt(document.getElementById("inYears").value)||20;
+  document.getElementById("rateLabel").textContent=rate.toFixed(1)+"%";
+  document.getElementById("yearLabel").textContent=years+"年";
+
+  const timeline=etf.data.slice(startIdx);if(!timeline.length)return;
+  const sp=timeline[0].p, shares=capital/sp, cp=etf.cp||timeline[timeline.length-1].p;
+  const qR=rate/100/4, nT=years*4;
+  const pmt=qR===0?capital/nT:(capital*qR)/(1-Math.pow(1+qR,-nT));
+
+  document.getElementById("etfInfo").innerHTML=`<span class="badge">${curKey==="CUSTOM"?etf.name:curKey}</span><span>${etf.name}　·　${etf.freq}　·　今日 ${cp} 元</span>`;
+
+  let cumDN=0,cumDL=0,cumInt=0,bal=capital,cumPmt=0;
+  const rows=timeline.map((r,i)=>{
+    const div=shares*r.d;cumDN+=div;cumDL+=div;
+    const intQ=bal*qR,prinQ=Math.min(pmt-intQ,bal);
+    bal=Math.max(bal-prinQ,0);cumInt+=intQ;cumPmt+=(intQ+prinQ);
+    const unreal=shares*(r.p-sp);
+    return{...r,div,cumDN,cumDL,intQ,prinQ,bal,cumInt,cumPmt,unreal,
+      profitNo:cumDN+unreal, profitLoan:cumDL-cumInt+unreal,
+      cashNo:div, cashLoan:div-intQ-prinQ,
+      paidNo:capital, paidLoan:cumPmt,
+      valueNo:shares*r.p+cumDN, valueLoan:shares*r.p+cumDL-bal};
+  });
+
+  const last=rows[rows.length-1],unrealNow=shares*(cp-sp),stockVal=shares*cp;
+  const finalNo=last.cumDN+unrealNow, finalLoan=last.cumDL-last.cumInt+unrealNow, adv=finalLoan-finalNo;
+
+  document.getElementById("metaLine").innerHTML=`買進 <b>${fmt(shares)}</b> 股 × ${sp} 元　→　今日市值 <b style="color:#3D6B4F">${fmt(stockVal)}</b> 元　·　每季攤還 <b>${fmt(pmt)}</b> 元`;
+
+  document.getElementById("resCards").innerHTML=`
+    <div class="res-card">
+      <div class="res-t">💰 不貸款（自有資金）</div>
+      <div class="res-desc">拿自己的 ${fmt(capital)} 元去買，不用付利息</div><div class="divider"></div>
+      <div class="row"><span>累積配息收入</span><b class="green mono">${fmtS(last.cumDN)}</b></div>
+      <div class="row"><span>股價漲跌（今日賣出）</span><b class="${unrealNow>=0?'green':'red'} mono">${fmtS(unrealNow)}</b></div>
+      <div class="divider"></div>
+      <div class="row bold"><span>總共賺賠</span><b class="${finalNo>=0?'green':'red'} mono" style="font-size:16px">${fmtS(finalNo)}</b></div>
+      <div class="row"><span>報酬率</span><b class="${finalNo>=0?'green':'red'} mono">${pct(finalNo/capital)}</b></div>
+    </div>
+    <div class="res-card">
+      <div class="res-t">🏦 貸款（本息攤還 ${years}年）</div>
+      <div class="res-desc">借 ${fmt(capital)} 元，年利率 ${rate.toFixed(1)}%</div><div class="divider"></div>
+      <div class="row"><span>累積配息收入</span><b class="green mono">${fmtS(last.cumDL)}</b></div>
+      <div class="row"><span>累積利息支出</span><b class="red mono">−${fmt(last.cumInt)}</b></div>
+      <div class="row"><span>股價漲跌（今日賣出）</span><b class="${unrealNow>=0?'green':'red'} mono">${fmtS(unrealNow)}</b></div>
+      <div class="row sub-row"><span>已繳本息合計 ${fmt(last.cumPmt)}（剩餘貸款 ${fmt(last.bal)}）</span><b></b></div>
+      <div class="divider"></div>
+      <div class="row bold"><span>總共賺賠（扣利息）</span><b class="${finalLoan>=0?'green':'red'} mono" style="font-size:16px">${fmtS(finalLoan)}</b></div>
+      <div class="row"><span>報酬率</span><b class="${finalLoan>=0?'green':'red'} mono">${pct(finalLoan/capital)}</b></div>
+    </div>`;
+
+  const vd=document.getElementById("verdict");
+  vd.className=adv>0?"verdict win":"verdict lose";
+  vd.innerHTML=adv>0
+    ?`貸款比不貸款<b class="green">多賺了 ${fmt(adv)} 元</b>，但這是事後回測。貸款期間每季要自掏腰包 ${fmt(pmt)} 元攤還，配息不夠補的季度需額外準備現金。`
+    :`貸款比不貸款<b class="red">少賺了 ${fmt(Math.abs(adv))} 元</b>（或多虧），利息吃掉了利差。在這個區間，不借反而更好。`;
+
+  // ── Render Charts ──
+  Object.values(charts).forEach(c=>c.destroy());charts={};
+  const labels=rows.map(r=>r.q);
+  const baseOpts={responsive:true,maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{family:"'Noto Sans TC'",size:11},boxWidth:12,padding:10}},
+      tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+fmt(ctx.raw)+' 元'}}},
+    scales:{x:{ticks:{font:{family:"IBM Plex Mono",size:9},color:"#5C5344",maxRotation:40}},
+      y:{ticks:{font:{family:"IBM Plex Mono",size:10},color:"#5C5344",callback:v=>fmt(v)},grid:{color:"#E8E1D0"}}}};
+
+  charts.profit=new Chart(document.getElementById("chartProfit"),{type:'line',
+    data:{labels,datasets:[
+      {label:'不貸款',data:rows.map(r=>Math.round(r.profitNo)),borderColor:'#3D6B4F',backgroundColor:'rgba(61,107,79,.08)',fill:true,tension:.3,pointRadius:2,borderWidth:2},
+      {label:'貸款',data:rows.map(r=>Math.round(r.profitLoan)),borderColor:'#B3382C',backgroundColor:'rgba(179,56,44,.08)',fill:true,tension:.3,pointRadius:2,borderWidth:2}
+    ]},options:{...baseOpts}});
+
+  charts.value=new Chart(document.getElementById("chartValue"),{type:'line',
+    data:{labels,datasets:[
+      {label:'資產價值（不貸款）',data:rows.map(r=>Math.round(r.valueNo)),borderColor:'#3D6B4F',backgroundColor:'rgba(61,107,79,.05)',fill:true,tension:.3,pointRadius:2,borderWidth:2.5},
+      {label:'已付出（不貸款＝本金）',data:rows.map(r=>Math.round(r.paidNo)),borderColor:'#8C6D46',borderDash:[6,4],fill:false,tension:0,pointRadius:0,borderWidth:2},
+      {label:'資產價值（貸款）',data:rows.map(r=>Math.round(r.valueLoan)),borderColor:'#B3382C',backgroundColor:'rgba(179,56,44,.05)',fill:true,tension:.3,pointRadius:2,borderWidth:2.5},
+      {label:'已繳本息（貸款）',data:rows.map(r=>Math.round(r.paidLoan)),borderColor:'#D4A574',borderDash:[6,4],fill:false,tension:0,pointRadius:0,borderWidth:2}
+    ]},options:{...baseOpts}});
+
+  charts.cash=new Chart(document.getElementById("chartCash"),{type:'bar',
+    data:{labels,datasets:[
+      {label:'不貸款（配息全收）',data:rows.map(r=>Math.round(r.cashNo)),backgroundColor:'rgba(61,107,79,.55)',borderRadius:2},
+      {label:'貸款（扣本息後）',data:rows.map(r=>Math.round(r.cashLoan)),backgroundColor:rows.map(r=>r.cashLoan>=0?'rgba(140,109,70,.55)':'rgba(179,56,44,.55)'),borderRadius:2}
+    ]},options:{...baseOpts}});
+
+  // Table
+  let html=`<table><thead><tr><th>季度</th><th>股價</th><th>每股配息</th><th class="grn">配息收入</th><th class="grn">不貸款累積賺賠</th><th class="rd">利息</th><th class="rd">本金攤還</th><th class="rd">剩餘貸款</th><th class="rd">貸款累積賺賠</th><th>填息</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    html+=`<tr><td class="left">${r.q}</td><td>${r.p.toFixed(2)}</td><td>${r.d.toFixed(2)}</td>
+      <td class="green">+${fmt(r.div)}</td>
+      <td style="font-weight:700" class="${r.profitNo>=0?'green':'red'}">${fmtS(r.profitNo)}</td>
+      <td class="red">−${fmt(r.intQ)}</td><td class="brown">−${fmt(r.prinQ)}</td><td>${fmt(r.bal)}</td>
+      <td style="font-weight:700" class="${r.profitLoan>=0?'green':'red'}">${fmtS(r.profitLoan)}</td>
+      <td>${r.fd==null?'—':'<span class="stamp">'+r.fd+'天</span>'}</td></tr>`;
+  });
+  html+=`<tr class="today"><td class="left" style="color:#F7F3E9">📍 今日</td><td>${cp}</td>
+    <td colspan="2" style="text-align:left;padding-left:8px;color:#C9BFA8">用今日股價計算</td>
+    <td style="font-weight:700;font-size:13px;color:${finalNo>=0?'#7FD17F':'#FF8888'}">${fmtS(finalNo)}</td>
+    <td colspan="3" style="color:#C9BFA8"></td>
+    <td style="font-weight:700;font-size:13px;color:${finalLoan>=0?'#7FD17F':'#FF8888'}">${fmtS(finalLoan)}</td><td></td></tr></tbody></table>`;
+  document.getElementById("tableWrap").innerHTML=html;
+
+  buildTabs();
+}
+
+function switchTab(id){
+  activeTab=id;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("show"));
+  document.getElementById("panel-"+id).classList.add("show");
+  buildTabs();
+}
+
+buildButtons();populateStart();calc();
+</script>
+</body>
+</html>

@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>攻守分倉．貸款投資試算器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#16232B; --ink2:#3A4C57; --muted:#7A8B94;
+    --paper:#F3F6F7; --card:#FFFFFF; --line:#DCE4E7;
+    --off:#C77A16; --off-soft:#F5E4CC;      /* 進攻：琥珀 */
+    --def:#0E8577; --def-soft:#D2ECE7;      /* 防守：青綠 */
+    --danger:#C0392B; --good:#0E8577;
+    --accent:#16232B;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;
+       -webkit-font-smoothing:antialiased}
+  .num{font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+
+  header.top{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+  .eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1{font-size:30px;letter-spacing:-.02em;margin:.2em 0 .1em;font-weight:800}
+  h1 .amp{color:var(--off)} h1 .amp2{color:var(--def)}
+  .sub{color:var(--ink2);font-size:14.5px;max-width:70ch}
+  .disc{margin-top:10px;font-size:12.5px;color:var(--muted);background:#eef2f3;border-left:3px solid var(--muted);
+        padding:7px 11px;border-radius:0 6px 6px 0}
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:22px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 18px;
+         box-shadow:0 1px 0 rgba(22,35,43,.03)}
+  .panel h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink2);margin:0 0 12px;
+            font-weight:700;display:flex;align-items:center;gap:8px}
+  .panel h2::before{content:"";width:14px;height:2px;background:var(--ink)}
+  .fld{margin-bottom:15px}
+  .fld:last-child{margin-bottom:0}
+  label.l{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;margin-bottom:5px}
+  label.l .v{font-family:var(--mono);color:var(--off);font-weight:700}
+  label.l .v.def{color:var(--def)}
+  input[type=range]{width:100%;accent-color:var(--ink);margin:2px 0}
+  input[type=number]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-family:var(--mono);
+                     font-size:14px;background:#fbfdfd}
+  select{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:14px;background:#fbfdfd}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:0;padding:7px 6px;border:1px solid var(--line);background:#fbfdfd;border-radius:7px;
+              font-size:12.5px;cursor:pointer;color:var(--ink2);font-weight:600;transition:.12s}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+  .chk input{width:16px;height:16px;accent-color:var(--def)}
+
+  /* 情境逐年表 */
+  table.mini{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+  table.mini th,table.mini td{border:1px solid var(--line);padding:3px 4px;text-align:center}
+  table.mini th{background:#eef2f3;font-weight:600;color:var(--ink2)}
+  table.mini input{width:100%;border:none;background:transparent;text-align:center;padding:3px 0;font-family:var(--mono);font-size:12px}
+  table.mini input:focus{outline:1.5px solid var(--ink);border-radius:3px}
+
+  /* 方案卡 */
+  .plans{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+  @media(max-width:760px){.plans{grid-template-columns:repeat(2,1fr)}}
+  .plan{border:1px solid var(--line);border-radius:11px;padding:13px 13px 14px;background:var(--card);cursor:pointer;
+        position:relative;transition:.14s;overflow:hidden}
+  .plan:hover{border-color:var(--ink2)}
+  .plan.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+  .plan .pn{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--ink2)}
+  .plan .split{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:8px 0 10px}
+  .plan .split .o{background:var(--off)} .plan .split .d{background:var(--def)}
+  .plan .ratio{font-size:11px;color:var(--muted);margin-top:-6px;margin-bottom:8px;font-family:var(--mono)}
+  .plan .big{font-size:20px;font-weight:800;font-family:var(--mono);letter-spacing:-.01em}
+  .plan .blabel{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+  .plan .rowk{display:flex;justify-content:space-between;font-size:11.5px;margin-top:7px;color:var(--ink2)}
+  .plan .rowk b{font-family:var(--mono)}
+  .plan .bust{position:absolute;top:0;right:0;background:var(--danger);color:#fff;font-size:10px;font-weight:700;
+              padding:2px 7px;border-bottom-left-radius:8px;letter-spacing:.05em}
+  .plan.sel::after{content:"檢視中";position:absolute;bottom:8px;right:10px;font-size:10px;color:var(--ink);font-weight:700;letter-spacing:.1em}
+
+  .verdict{border-radius:11px;padding:13px 16px;margin-bottom:20px;font-size:14px;border:1px solid var(--line);
+           background:var(--card);display:flex;gap:14px;align-items:flex-start}
+  .verdict .tag{flex:none;font-size:11px;font-weight:800;letter-spacing:.08em;padding:5px 10px;border-radius:20px;color:#fff}
+  .verdict.win .tag{background:var(--good)} .verdict.lose .tag{background:var(--danger)} .verdict.warn .tag{background:var(--off)}
+  .verdict b{font-family:var(--mono)}
+
+  .charts{display:grid;grid-template-columns:1fr;gap:18px}
+  .cbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 16px}
+  .cbox h3{margin:0 0 4px;font-size:14px;font-weight:700}
+  .cbox p.cdesc{margin:0 0 10px;font-size:12px;color:var(--muted)}
+  .canvas-h{position:relative;height:240px}
+
+  table.detail{width:100%;border-collapse:collapse;font-size:13px;margin-top:18px;background:var(--card);
+               border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  table.detail th,table.detail td{padding:9px 13px;text-align:right;border-bottom:1px solid var(--line)}
+  table.detail th:first-child,table.detail td:first-child{text-align:left}
+  table.detail thead th{background:#eef2f3;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+  table.detail td.k{text-align:left;color:var(--ink2);font-weight:600}
+  table.detail td .num{font-weight:700}
+  table.detail tr:last-child td{border-bottom:none}
+  .pos{color:var(--good)} .neg{color:var(--danger)}
+
+  details.risk{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 18px}
+  details.risk summary{cursor:pointer;font-weight:700;padding:12px 0;font-size:14px;list-style:none;display:flex;align-items:center;gap:8px}
+  details.risk summary::before{content:"▸";color:var(--ink2);transition:.15s}
+  details.risk[open] summary::before{transform:rotate(90deg)}
+  details.risk ul{margin:2px 0 16px;padding-left:20px;font-size:13px;color:var(--ink2)}
+  details.risk li{margin-bottom:8px}
+  details.risk .lead{font-weight:700;color:var(--ink)}
+  .legend-inline{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);margin-right:14px}
+  .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .foot{margin-top:26px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">槓桿投資規劃 · 情境試算</div>
+    <h1>攻守分倉 <span class="amp">進攻</span> &amp; <span class="amp2">防守</span> 貸款試算器</h1>
+    <p class="sub">一筆貸款、本息攤還，一部分投入較高報酬的「進攻」標的，其餘買較高配息的「防守」ETF。
+       調整攻守比例、利率、市場情境，即時看到 7 年後的組合市值、配息覆蓋利息的程度，並和「不借錢、同金額定期定額」對照。</p>
+    <div class="disc">這不是投資或貸款建議，只是把數字算給你自己判斷。所有市場報酬都是<b>你輸入的假設值</b>，情境為壓力測試用途、<b>非任何特定 ETF 的真實歷史</b>。實際請以銀行合約利率與自身財務狀況為準。</div>
+  </header>
+
+  <div class="grid">
+    <!-- ============ 控制面板 ============ -->
+    <div>
+      <div class="panel">
+        <h2>貸款條件</h2>
+        <div class="fld">
+          <label class="l">貸款本金 <span class="v num" id="Pv">1,000,000</span></label>
+          <input type="number" id="P" value="1000000" step="100000" min="100000">
+        </div>
+        <div class="fld">
+          <label class="l">年期 <span class="v num" id="Yv">7 年</span></label>
+          <input type="range" id="Y" min="1" max="20" step="1" value="7">
+        </div>
+        <div class="fld">
+          <label class="l">貸款年利率 <span class="v num" id="Rv">4.50%</span></label>
+          <input type="range" id="R" min="2.5" max="7" step="0.05" value="4.5">
+          <div class="hint">還款方式：本息平均攤還（每月固定繳本金＋利息）。月付金：<b class="num" id="pmtOut">—</b></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h2>市場假設</h2>
+        <div class="fld">
+          <label class="l">試算模式</label>
+          <div class="seg" id="modeSeg">
+            <button data-mode="fcst" class="on">預估（定值）</button>
+            <button data-mode="scn">情境回測</button>
+          </div>
+        </div>
+
+        <div id="fcstBox">
+          <div class="fld">
+            <label class="l">進攻端 年化報酬 <span class="v num" id="offv">10.0%</span></label>
+            <input type="range" id="off" min="-10" max="25" step="0.5" value="10">
+            <div class="hint">如個股／市值型／主動式ETF等你預期較高報酬的標的。</div>
+          </div>
+          <div class="fld">
+            <label class="l">防守端 價格年成長 <span class="v def num" id="dgv">2.0%</span></label>
+            <input type="range" id="dg" min="-8" max="12" step="0.5" value="2">
+          </div>
+        </div>
+
+        <div id="scnBox" style="display:none">
+          <div class="fld">
+            <label class="l">情境</label>
+            <select id="scnSel">
+              <option value="steady">平穩盤整</option>
+              <option value="bull">長多格局</option>
+              <option value="bear">中途空頭（第3年重挫）</option>
+              <option value="custom">自訂逐年</option>
+            </select>
+            <div class="hint">下表為<b>每年</b>報酬(%)。進攻＝進攻端；防守＝防守端價格成長（配息另計）。選「自訂」可直接編輯。</div>
+          </div>
+          <table class="mini" id="scnTable"></table>
+        </div>
+
+        <div class="fld" style="margin-top:15px">
+          <label class="l">防守端 年化配息率 <span class="v def num" id="dyv">6.5%</span></label>
+          <input type="range" id="dy" min="0" max="12" step="0.1" value="6.5">
+          <div class="hint">高股息ETF現金殖利率（除息後價格走勢已含在上面的「價格年成長」）。</div>
+        </div>
+        <div class="fld">
+          <label class="l">配息頻率</label>
+          <div class="seg" id="freqSeg">
+            <button data-f="4" class="on">季配</button>
+            <button data-f="12">月配</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h2>現金流 · 每月投入</h2>
+        <div class="fld">
+          <label class="l">每月薪資可投入 <span class="v def num" id="budv">NT$ 18,000</span></label>
+          <input type="range" id="bud" min="0" max="40000" step="500" value="18000">
+          <div class="hint">每月先拿去繳貸款月付（約 <b class="num" id="pmtHint">—</b>），<b>剩下的自動幫你 DCA 加碼進組合</b>。<br>把它拉到 <b>0 或低於月付</b>，就會看到「被迫賣股／爆倉」的壓力測試。</div>
+        </div>
+        <div class="fld">
+          <label class="l">防守端配息用途</label>
+          <div class="seg" id="divSeg">
+            <button data-du="reinvest" class="on">再投入組合</button>
+            <button data-du="loan">優先繳貸款</button>
+          </div>
+          <div class="hint">選「優先繳貸款」時，配息先抵月付，能空出更多薪資去加碼組合。</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h2>稅務</h2>
+        <label class="chk"><input type="checkbox" id="htOn" checked>計入二代健保補充保費</label>
+        <div class="fld" style="margin-top:10px">
+          <label class="l">補充保費費率 <span class="v def num" id="htrv">2.11%</span></label>
+          <input type="range" id="htr" min="0" max="5" step="0.01" value="2.11">
+          <div class="hint">單次配息達門檻才扣。門檻：<input type="number" id="htTh" value="20000" step="1000" style="width:90px;display:inline-block;padding:3px 6px">元。<b>費率請依當年度公告調整</b>（季配較易觸及門檻，月配單筆金額小較不易）。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 結果 ============ -->
+    <div>
+      <div class="plans" id="plans"></div>
+
+      <div class="fld panel" id="rollPanel" style="display:none;margin-bottom:20px">
+        <h2>方案D · 滾動式攻守調整（逐年進攻比例 %）</h2>
+        <table class="mini" id="rollTable"></table>
+        <div class="hint" style="margin-top:8px">每年年初依此比例把組合再平衡一次（預設為「越接近尾聲越保守」的滑降路徑）。改任一格即時重算。再平衡未計入交易成本。</div>
+      </div>
+
+      <div id="verdict"></div>
+
+      <div class="charts">
+        <div class="cbox">
+          <h3>組合市值 vs 貸款餘額 vs 累計還款</h3>
+          <p class="cdesc">組合市值要能明顯站上「累計已還款」才代表槓桿真的有賺到東西。</p>
+          <div class="canvas-h"><canvas id="c1"></canvas></div>
+        </div>
+        <div class="cbox">
+          <h3>進攻端 vs 防守端 市值走勢</h3>
+          <p class="cdesc">
+            <span class="legend-inline"><span class="dot" style="background:var(--off)"></span>進攻端</span>
+            <span class="legend-inline"><span class="dot" style="background:var(--def)"></span>防守端</span>
+          </p>
+          <div class="canvas-h"><canvas id="c2"></canvas></div>
+        </div>
+        <div class="cbox">
+          <h3>逐年 配息（稅後）vs 貸款利息</h3>
+          <p class="cdesc">綠柱高過橘柱的年份，代表當年配息足以蓋過利息成本。</p>
+          <div class="canvas-h"><canvas id="c3"></canvas></div>
+        </div>
+      </div>
+
+      <table class="detail" id="detailTbl"></table>
+
+      <details class="risk">
+        <summary>計算假設說明 &amp; 必看風險提醒</summary>
+        <ul>
+          <li><span class="lead">每月薪資可投入</span>：這筆錢每月<b>先繳貸款月付，剩下的自動幫你 DCA 加碼進組合</b>。預算越高、加碼越多。把它拉到 0 或低於月付，就會出現「被迫賣股／爆倉」的壓力測試。</li>
+          <li><span class="lead">口袋淨變化</span>＝期末組合市值 −（你7年間實際投入的薪資預算總額）。這是「這件事讓你口袋多／少了多少」的粗估。</li>
+          <li><span class="lead">配息覆蓋利息</span>＝累計稅後配息 ÷ 累計利息。&gt;1 代表光配息就蓋得過利息成本，是「防守力」核心指標。</li>
+          <li><span class="lead">對照組（無貸款）</span>＝拿<b>同一筆每月預算</b>，不借錢、直接定期定額買同樣配置。「槓桿超額」為正，才代表借錢真的有加分。</li>
+          <li><span class="lead">情境非真實歷史</span>：三個內建情境是壓力測試用的假設路徑，不是 00878／0056 等特定 ETF 的實際走勢。要做「真回測」，請把你 07 號文件裡查證過的逐年報酬填進「自訂逐年」。</li>
+          <li><span class="lead">強制平倉風險</span>：本息攤還每月固定要繳，市場大跌時這筆錢不會消失。若你每月能投入的錢不夠繳月付，空頭時就可能被迫在低點賣股、甚至組合歸零（爆倉）。<b>有穩定薪水能穩定支應月付，是這個策略能不能玩的關鍵前提。</b></li>
+          <li><span class="lead">利率浮動風險</span>：若貸款是機動利率，升息時實際成本會高於你設定值；可把利率滑桿拉高一碼、兩碼看敏感度。</li>
+          <li><span class="lead">貸款合約限制</span>：部分信貸／房貸有「不得用於證券投資」條款，動用前需確認用途合規。</li>
+          <li><span class="lead">配息不等於填息</span>：本模型把「價格成長」與「配息」分開計算，等於假設除息後價格照你設定的成長率走。真實世界填息不保證、也不保證速度。</li>
+          <li><span class="lead">再平衡簡化</span>：滾動調整假設無摩擦（未計交易稅費與價差），實務上頻繁再平衡會有成本拖累。</li>
+        </ul>
+      </details>
+
+      <div class="foot">
+        攻守分倉貸款試算器 · v2（加入每月薪資投入／DCA加碼）· 可另存後上傳 GitHub Pages 使用<br>
+        下一步可接：帶入 07 文件實際配息數據做真回測 · 加入「vs 定期定額」完整對照曲線 · 依代號自動抓資料
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 試算引擎 v2（已於本機驗證） =================
+   核心：每月「薪資可投入」先繳貸款月付，剩餘自動 DCA 加碼組合；
+   配息可再投入或優先抵月付；薪資不足才被迫賣股（→ 壓力測試/爆倉）。 */
+function simulate(cfg){
+  const {P,years,annualRate,offensePct,offenseAnnual,defensePriceAnnual,
+    dividendYield,payoutsPerYear,monthlyBudget,dividendUse,
+    healthTaxOn,healthTaxRate,healthTaxThreshold}=cfg;
+  const n=years*12, rm=annualRate/12;
+  const PMT= rm===0 ? P/n : P*rm/(1-Math.pow(1+rm,-n));
+  let offense=P*offensePct[0], defense=P*(1-offensePct[0]);
+  let loan=P, pool=0;
+  let cumInt=0,cumDiv=0,cumTax=0,cumSalaryOut=0,cumSold=0,cumDCA=0;
+  let bust=false,bustMonth=null;
+  let bOff=0,bDef=0; // 無貸款對照：每月投入同額 budget
+  const series=[], yearly=[]; let yrDiv=0,yrInt=0;
+
+  for(let m=1;m<=n;m++){
+    const y=Math.floor((m-1)/12);
+    const oT=offensePct[y];
+    if((m-1)%12===0){
+      const t=offense+defense; if(t>0){offense=t*oT;defense=t*(1-oT);}
+      const bt=bOff+bDef; if(bt>0){bOff=bt*oT;bDef=bt*(1-oT);}
+    }
+    const gO=Math.pow(1+offenseAnnual[y],1/12), gD=Math.pow(1+defensePriceAnnual[y],1/12);
+    offense*=gO; defense*=gD; bOff*=gO; bDef*=gD;
+
+    const payout = payoutsPerYear===12 ? true : (m%3===0);
+    let netDiv=0;
+    if(payout && defense>0){
+      const g=defense*(dividendYield/payoutsPerYear);
+      const tax=(healthTaxOn && g>=healthTaxThreshold)?g*healthTaxRate:0;
+      netDiv=g-tax; cumTax+=tax; cumDiv+=netDiv; yrDiv+=netDiv;
+      if(dividendUse==='reinvest') defense+=netDiv; else pool+=netDiv;
+    }
+    if(payout && bDef>0){
+      const bg=bDef*(dividendYield/payoutsPerYear);
+      const bt=(healthTaxOn && bg>=healthTaxThreshold)?bg*healthTaxRate:0; bDef+=(bg-bt);
+    }
+
+    const interest=loan*rm;
+    let principal=PMT-interest; if(m===n)principal=loan;
+    const pay=interest+principal; cumInt+=interest; yrInt+=interest;
+
+    // 繳貸款：配息池優先 → 薪資 → 不足賣股
+    const fromPool=Math.min(pool,pay); pool-=fromPool;
+    const needSalary=pay-fromPool;
+    const salaryToLoan=Math.min(monthlyBudget,needSalary);
+    const short=needSalary-salaryToLoan;
+    if(short>0){
+      const t=offense+defense;
+      if(t>=short){ offense-=short*(offense/t); defense-=short*(defense/t); cumSold+=short; }
+      else{ cumSold+=t; offense=0; defense=0; if(!bust){bust=true;bustMonth=m;} }
+    }
+    // 剩餘薪資預算 → DCA 加碼
+    const surplus=monthlyBudget-salaryToLoan;
+    if(surplus>0){ offense+=surplus*oT; defense+=surplus*(1-oT); cumDCA+=surplus; }
+    cumSalaryOut+=monthlyBudget;
+
+    // 對照組：同額每月投入，全買資產、無貸款
+    { const bt=bOff+bDef, os= bt>0? bOff/bt : oT;
+      bOff+=monthlyBudget*os; bDef+=monthlyBudget*(1-os); }
+
+    loan-=principal; if(loan<0.005)loan=0;
+    series.push({m,offense:Math.max(0,offense),defense:Math.max(0,defense),loan,
+                 port:Math.max(0,offense+defense)+pool,cumPaid:cumInt+(P-loan)});
+    if(m%12===0){ yearly.push({year:y+1,div:yrDiv,int:yrInt}); yrDiv=0; yrInt=0; }
+  }
+  const finalPort=Math.max(0,offense+defense)+pool;
+  const benchFinal=bOff+bDef;
+  return {PMT,finalPort,offense:Math.max(0,offense),defense:Math.max(0,defense),loanEnd:loan,
+    cumInt,cumDiv,cumTax,cumSalaryOut,cumSold,cumDCA,benchFinal,
+    pocketNet:finalPort-cumSalaryOut, edge:finalPort-benchFinal,
+    coverage:cumInt>0?cumDiv/cumInt:0, bust,bustMonth,series,yearly};
+}
+
+/* ================= 讀取 UI → 設定 ================= */
+const $=id=>document.getElementById(id);
+const state={mode:'fcst', freq:4, budget:18000, divUse:'reinvest', scn:'steady', selected:'D',
+  custom:{off:[6,6,7,6,7,6,7], def:[2,1,2,2,1,2,2]},
+  roll:[60,50,40,35,30,25,20]};
+const SCN={
+  steady:{off:[6,6,7,6,7,6,7], def:[2,1,2,2,1,2,2]},
+  bull:  {off:[12,15,10,14,11,13,12], def:[4,5,3,4,3,4,3]},
+  bear:  {off:[10,8,-28,18,12,10,9], def:[3,2,-18,10,4,3,3]},
+};
+const PLANS=[
+  {id:'A',name:'防守優先',off:0.20},
+  {id:'B',name:'攻守平衡',off:0.50},
+  {id:'C',name:'進攻優先',off:0.70},
+  {id:'D',name:'自訂·滾動',off:null},
+];
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const pct=n=>(n*100).toFixed(1)+'%';
+
+function years(){ return parseInt($('Y').value); }
+
+function buildScnTable(){
+  const y=years(); const src = state.scn==='custom'? state.custom : SCN[state.scn]||SCN.steady;
+  // 使進攻/防守陣列長度符合年期（不足補最後一格）
+  const ext=(a)=>Array.from({length:y},(_,i)=>a[i]!==undefined?a[i]:a[a.length-1]);
+  const off=ext(src.off), def=ext(src.def);
+  let h='<tr><th>年</th>';
+  for(let i=0;i<y;i++) h+='<th>'+(i+1)+'</th>'; h+='</tr>';
+  const dis = state.scn==='custom'?'':'disabled';
+  h+='<tr><th style="color:var(--off)">進攻</th>';
+  for(let i=0;i<y;i++) h+=`<td><input data-r="off" data-i="${i}" value="${off[i]}" ${dis}></td>`; h+='</tr>';
+  h+='<tr><th style="color:var(--def)">防守</th>';
+  for(let i=0;i<y;i++) h+=`<td><input data-r="def" data-i="${i}" value="${def[i]}" ${dis}></td>`; h+='</tr>';
+  $('scnTable').innerHTML=h;
+  if(state.scn==='custom'){
+    $('scnTable').querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{
+      const r=e.target.dataset.r, i=+e.target.dataset.i, v=parseFloat(e.target.value)||0;
+      state.custom[r][i]=v; recompute();
+    }));
+  }
+  return {off,def};
+}
+
+function buildRollTable(){
+  const y=years();
+  const roll=Array.from({length:y},(_,i)=> state.roll[i]!==undefined?state.roll[i]:state.roll[state.roll.length-1]);
+  state.roll=roll;
+  let h='<tr><th>年</th>';
+  for(let i=0;i<y;i++) h+='<th>'+(i+1)+'</th>'; h+='</tr>';
+  h+='<tr><th style="color:var(--off)">進攻%</th>';
+  for(let i=0;i<y;i++) h+=`<td><input data-i="${i}" value="${roll[i]}"></td>`; h+='</tr>';
+  h+='<tr><th style="color:var(--def)">防守%</th>';
+  for(let i=0;i<y;i++) h+=`<td class="num" style="color:var(--def)">${100-roll[i]}</td>`; h+='</tr>';
+  $('rollTable').innerHTML=h;
+  $('rollTable').querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{
+    const i=+e.target.dataset.i; let v=parseFloat(e.target.value); if(isNaN(v))v=0; v=Math.max(0,Math.min(100,v));
+    state.roll[i]=v; recompute();
+  }));
+}
+
+function marketArrays(){
+  const y=years();
+  if(state.mode==='fcst'){
+    const o=parseFloat($('off').value)/100, d=parseFloat($('dg').value)/100;
+    return {off:Array(y).fill(o), def:Array(y).fill(d)};
+  }else{
+    const t=buildScnTable();
+    return {off:t.off.map(x=>x/100), def:t.def.map(x=>x/100)};
+  }
+}
+
+function baseCfg(){
+  const mk=marketArrays();
+  return {
+    P:Math.max(1,parseFloat($('P').value)||0),
+    years:years(),
+    annualRate:parseFloat($('R').value)/100,
+    offenseAnnual:mk.off, defensePriceAnnual:mk.def,
+    dividendYield:parseFloat($('dy').value)/100,
+    payoutsPerYear:state.freq,
+    monthlyBudget:state.budget,
+    dividendUse:state.divUse,
+    healthTaxOn:$('htOn').checked,
+    healthTaxRate:parseFloat($('htr').value)/100,
+    healthTaxThreshold:parseFloat($('htTh').value)||0,
+  };
+}
+function planOffPct(plan,y){
+  if(plan.off!==null) return Array(y).fill(plan.off);
+  return Array.from({length:y},(_,i)=> (state.roll[i]!==undefined?state.roll[i]:state.roll[state.roll.length-1])/100);
+}
+
+/* ================= 圖表 ================= */
+let ch1,ch2,ch3;
+const gridClr='#EAF0F1', tickClr='#7A8B94';
+function baseOpts(){return{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmt(c.parsed.y)}}},
+  scales:{x:{grid:{display:false},ticks:{color:tickClr,maxTicksLimit:8,font:{size:10}}},
+          y:{grid:{color:gridClr},ticks:{color:tickClr,font:{size:10},callback:v=>(v/10000).toFixed(0)+'萬'}}}};}
+
+function drawCharts(res){
+  const s=res.series, labels=s.map(p=>(p.m%12===0?('第'+(p.m/12)+'年'):''));
+  const line=(v,c,lab,fill)=>({label:lab,data:v,borderColor:c,backgroundColor:fill||c,borderWidth:2,
+     pointRadius:0,tension:.15,fill:!!fill});
+  if(ch1)ch1.destroy(); if(ch2)ch2.destroy(); if(ch3)ch3.destroy();
+
+  ch1=new Chart($('c1'),{type:'line',data:{labels,datasets:[
+    line(s.map(p=>p.port),'#16232B','組合市值'),
+    line(s.map(p=>p.cumPaid),'#C77A16','累計還款'),
+    line(s.map(p=>p.loan),'#B9C4C9','貸款餘額'),
+  ]},options:{...baseOpts(),plugins:{...baseOpts().plugins,legend:{display:true,position:'bottom',
+     labels:{color:tickClr,boxWidth:10,font:{size:11}}}}}});
+
+  ch2=new Chart($('c2'),{type:'line',data:{labels,datasets:[
+    line(s.map(p=>p.offense),'#C77A16','進攻端','rgba(199,122,22,.10)'),
+    line(s.map(p=>p.defense),'#0E8577','防守端','rgba(14,133,119,.10)'),
+  ]},options:baseOpts()});
+
+  const yl=res.yearly.map(r=>'第'+r.year+'年');
+  ch3=new Chart($('c3'),{type:'bar',data:{labels:yl,datasets:[
+    {label:'配息(稅後)',data:res.yearly.map(r=>r.div),backgroundColor:'#0E8577',borderRadius:3},
+    {label:'貸款利息',data:res.yearly.map(r=>r.int),backgroundColor:'#C77A16',borderRadius:3},
+  ]},options:{...baseOpts(),plugins:{...baseOpts().plugins,legend:{display:true,position:'bottom',
+     labels:{color:tickClr,boxWidth:10,font:{size:11}}}},scales:{...baseOpts().scales,x:{grid:{display:false},ticks:{color:tickClr,font:{size:10}}}}}});
+}
+
+/* ================= 卡片 / 判定 / 明細 ================= */
+function recompute(){
+  const cfg=baseCfg();
+  const rmv=cfg.annualRate/12, nn=cfg.years*12;
+  const PMTv= rmv===0? cfg.P/nn : cfg.P*rmv/(1-Math.pow(1+rmv,-nn));
+  $('pmtOut').textContent='NT$ '+fmt(PMTv);
+  $('pmtHint').textContent='NT$ '+fmt(PMTv);
+  const y=cfg.years;
+  const results={};
+  let html='';
+  PLANS.forEach(pl=>{
+    const r=simulate({...cfg,offensePct:planOffPct(pl,y)});
+    results[pl.id]=r;
+    const oPct = pl.off!==null? pl.off*100 : state.roll[0];
+    const dPct = 100-oPct;
+    const rangeNote = pl.off===null? `${state.roll[0]}→${state.roll[state.roll.length-1]}%` : `${oPct|0}/${dPct|0}`;
+    html+=`<div class="plan ${state.selected===pl.id?'sel':''}" data-p="${pl.id}">
+      ${r.bust?'<div class="bust">爆倉</div>':''}
+      <div class="pn">方案${pl.id}· ${pl.name}</div>
+      <div class="split"><div class="o" style="width:${oPct}%"></div><div class="d" style="width:${dPct}%"></div></div>
+      <div class="ratio">進攻 ${rangeNote}${pl.off===null?' 滑降':''}</div>
+      <div class="big">${fmt(r.finalPort)}</div>
+      <div class="blabel">期末組合市值</div>
+      <div class="rowk"><span>口袋淨變化</span><b class="${r.pocketNet>=0?'pos':'neg'}">${r.pocketNet>=0?'+':''}${fmt(r.pocketNet)}</b></div>
+      <div class="rowk"><span>配息蓋利息</span><b>${r.coverage.toFixed(2)}x</b></div>
+      <div class="rowk"><span>vs 無貸款</span><b class="${r.edge>=0?'pos':'neg'}">${r.edge>=0?'+':''}${fmt(r.edge)}</b></div>
+    </div>`;
+  });
+  $('plans').innerHTML=html;
+  $('plans').querySelectorAll('.plan').forEach(el=>el.addEventListener('click',()=>{
+    state.selected=el.dataset.p; renderSelected(results,cfg);
+    $('plans').querySelectorAll('.plan').forEach(p=>p.classList.toggle('sel',p.dataset.p===state.selected));
+  }));
+  renderSelected(results,cfg);
+}
+
+function renderSelected(results,cfg){
+  const r=results[state.selected];
+  const pl=PLANS.find(p=>p.id===state.selected);
+  // 只有方案D（自訂·滾動）才顯示逐年比例表；切換方案即時同步
+  $('rollPanel').style.display = state.selected==='D' ? '' : 'none';
+  // verdict
+  let cls,tag,msg;
+  if(r.bust){ cls='lose'; tag='爆倉'; msg=`在此情境下，方案${pl.id}於<b>第${r.bustMonth}個月</b>被迫把組合全數賣光仍不足還款。這組攻守配置＋現金流模式撐不過設定的市場路徑，代表槓桿太重或防守不足。`; }
+  else if(r.edge>=0 && r.pocketNet>=0){ cls='win'; tag='划算'; msg=`方案${pl.id}期末組合 <b>${fmt(r.finalPort)}</b>，比「不借錢、同金額定期定額」多了 <b>+${fmt(r.edge)}</b>，配息可覆蓋利息 <b>${r.coverage.toFixed(2)}倍</b>。在你設定的假設下，借錢分倉是有加分的。`; }
+  else if(r.pocketNet>=0 && r.edge<0){ cls='warn'; tag='沒賺到槓桿財'; msg=`方案${pl.id}整體沒虧（口袋 +${fmt(r.pocketNet)}），但比「不借錢直接定期定額」還<b>少 ${fmt(-r.edge)}</b>——這個情境下多背了利息卻沒換到超額報酬，槓桿是白扛的。`; }
+  else{ cls='lose'; tag='虧損'; msg=`方案${pl.id}在此假設下口袋淨變化為 <b>${fmt(r.pocketNet)}</b>，報酬蓋不過貸款成本。需要更高的進攻報酬、更低的利率，或重新評估是否該借。`; }
+  $('verdict').innerHTML=`<div class="verdict ${cls}"><span class="tag">${tag}</span><div>${msg}</div></div>`;
+
+  drawCharts(r);
+
+  // 明細表
+  const rows=[
+    ['貸款月付金（本息攤還）', 'NT$ '+fmt(r.PMT), ''],
+    ['期末組合市值', 'NT$ '+fmt(r.finalPort), 'pos'],
+    ['　├ 進攻端', 'NT$ '+fmt(r.offense),''],
+    ['　└ 防守端', 'NT$ '+fmt(r.defense),''],
+    ['7年累計投入（薪資預算）', 'NT$ '+fmt(r.cumSalaryOut),''],
+    ['　其中額外加碼 DCA', 'NT$ '+fmt(r.cumDCA),''],
+    ['累計配息（稅後）', 'NT$ '+fmt(r.cumDiv),'pos'],
+    ['累計貸款利息', 'NT$ '+fmt(r.cumInt),'neg'],
+    ['累計二代健保補充保費', 'NT$ '+fmt(r.cumTax),'neg'],
+    ...(r.cumSold>0 ? [['⚠ 累計被迫賣股', 'NT$ '+fmt(r.cumSold),'neg']] : []),
+    ['配息覆蓋利息倍數', r.coverage.toFixed(2)+' x', r.coverage>=1?'pos':'neg'],
+    ['口袋淨變化', (r.pocketNet>=0?'+':'')+'NT$ '+fmt(r.pocketNet), r.pocketNet>=0?'pos':'neg'],
+    ['對照組：無貸款同額定期定額', 'NT$ '+fmt(r.benchFinal),''],
+    ['槓桿超額（正＝借錢有加分）', (r.edge>=0?'+':'')+'NT$ '+fmt(r.edge), r.edge>=0?'pos':'neg'],
+  ];
+  let h=`<thead><tr><th>方案${pl.id}·${pl.name} — 明細</th><th>數值</th></tr></thead><tbody>`;
+  rows.forEach(([k,v,c])=>{ h+=`<tr><td class="k">${k}</td><td><span class="num ${c||''}">${v}</span></td></tr>`; });
+  h+='</tbody>'; $('detailTbl').innerHTML=h;
+}
+
+/* ================= 事件綁定 ================= */
+function bindSeg(segId,key,cb){
+  $(segId).querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    $(segId).querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); cb(b); recompute();
+  }));
+}
+$('P').addEventListener('input',()=>{$('Pv').textContent=fmt(parseFloat($('P').value)||0);recompute();});
+$('Y').addEventListener('input',()=>{$('Yv').textContent=$('Y').value+' 年';buildRollTable();if(state.mode==='scn')buildScnTable();recompute();});
+$('R').addEventListener('input',()=>{$('Rv').textContent=parseFloat($('R').value).toFixed(2)+'%';recompute();});
+$('off').addEventListener('input',()=>{$('offv').textContent=parseFloat($('off').value).toFixed(1)+'%';recompute();});
+$('dg').addEventListener('input',()=>{$('dgv').textContent=parseFloat($('dg').value).toFixed(1)+'%';recompute();});
+$('dy').addEventListener('input',()=>{$('dyv').textContent=parseFloat($('dy').value).toFixed(1)+'%';recompute();});
+$('htr').addEventListener('input',()=>{$('htrv').textContent=parseFloat($('htr').value).toFixed(2)+'%';recompute();});
+$('htTh').addEventListener('input',recompute);
+$('htOn').addEventListener('change',recompute);
+
+bindSeg('modeSeg','mode',b=>{ state.mode=b.dataset.mode;
+  $('fcstBox').style.display= state.mode==='fcst'?'':'none';
+  $('scnBox').style.display= state.mode==='scn'?'':'none';
+  if(state.mode==='scn')buildScnTable();
+});
+bindSeg('freqSeg','freq',b=>{state.freq=parseInt(b.dataset.f);});
+bindSeg('divSeg','divUse',b=>{state.divUse=b.dataset.du;});
+$('bud').addEventListener('input',()=>{state.budget=parseFloat($('bud').value)||0;
+  $('budv').textContent='NT$ '+fmt(state.budget);recompute();});
+$('scnSel').addEventListener('change',e=>{state.scn=e.target.value;buildScnTable();recompute();});
+
+/* init */
+buildRollTable(); buildScnTable(); recompute();
+</script>
+</body>
+</html>
